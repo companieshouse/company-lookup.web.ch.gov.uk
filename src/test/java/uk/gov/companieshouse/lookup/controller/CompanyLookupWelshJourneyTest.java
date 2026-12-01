@@ -12,6 +12,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MvcResult;
@@ -122,6 +123,32 @@ class CompanyLookupWelshJourneyTest extends AbstractCompanyLookupPageTest {
         assertThat(page.selectFirst("footer h2.govuk-visually-hidden").text()).isEqualTo("Dolenni cymorth");
         assertThat(page.getElementById("cookie-banner").attr("aria-label"))
                 .isEqualTo("Cwcis ar wasanaethau Tŷ'r Cwmnïau");
+    }
+
+    @ParameterizedTest(name = "page language [{0}]")
+    @CsvSource({"en, en, cy", "cy, cy, en"})
+    @DisplayName("Language toggle marks each language name in its own language for screen readers")
+    void languageToggleMarksEachNameInItsOwnLanguage(String pageLang, String currentLang, String linkLang)
+            throws Exception {
+        sessionData.put("lang", pageLang);
+
+        Document page = render(get(SEARCH_URL, FORWARD));
+
+        assertThat(page.select("nav.govuk-language-select span[aria-current=true]").attr("lang"))
+                .isEqualTo(currentLang);
+        assertThat(page.select("nav.govuk-language-select a").attr("lang")).isEqualTo(linkLang);
+        assertThat(page.select("nav.govuk-language-select a").attr("hreflang")).isEqualTo(linkLang);
+    }
+
+    @Test
+    @DisplayName("Untranslated header text is marked as English on Welsh pages")
+    void untranslatedHeaderIsMarkedAsEnglish() throws Exception {
+        sessionData.put("lang", "cy");
+
+        Document page = render(get(SEARCH_URL, FORWARD));
+
+        assertThat(page.getElementById("logo").attr("lang")).isEqualTo("en");
+        assertThat(page.selectFirst("section.govuk-service-navigation").attr("lang")).isEqualTo("en");
     }
 
     @Test
