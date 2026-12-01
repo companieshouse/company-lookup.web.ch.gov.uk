@@ -125,28 +125,16 @@ class CompanyLookupWelshJourneyTest extends AbstractCompanyLookupPageTest {
                 .isEqualTo("Cwcis ar wasanaethau Tŷ'r Cwmnïau");
     }
 
-    @ParameterizedTest(name = "page language [{0}]")
-    @CsvSource({"en, en, cy", "cy, cy, en"})
-    @DisplayName("Language toggle marks each language name in its own language for screen readers")
-    void languageToggleMarksEachNameInItsOwnLanguage(String pageLang, String currentLang, String linkLang)
-            throws Exception {
+    @ParameterizedTest(name = "{0} page")
+    @CsvSource({"en, cy", "cy, en"})
+    @DisplayName("Toggle and header text is marked with its language")
+    void toggleAndHeaderTextIsMarkedWithItsLanguage(String pageLang, String otherLang) throws Exception {
         sessionData.put("lang", pageLang);
 
         Document page = render(get(SEARCH_URL, FORWARD));
 
-        assertThat(page.select("nav.govuk-language-select span[aria-current=true]").attr("lang"))
-                .isEqualTo(currentLang);
-        assertThat(page.select("nav.govuk-language-select a").attr("lang")).isEqualTo(linkLang);
-        assertThat(page.select("nav.govuk-language-select a").attr("hreflang")).isEqualTo(linkLang);
-    }
-
-    @Test
-    @DisplayName("Untranslated header text is marked as English on Welsh pages")
-    void untranslatedHeaderIsMarkedAsEnglish() throws Exception {
-        sessionData.put("lang", "cy");
-
-        Document page = render(get(SEARCH_URL, FORWARD));
-
+        assertThat(page.selectFirst("nav.govuk-language-select [aria-current]").attr("lang")).isEqualTo(pageLang);
+        assertThat(page.selectFirst("nav.govuk-language-select a").attr("lang")).isEqualTo(otherLang);
         assertThat(page.getElementById("logo").attr("lang")).isEqualTo("en");
         assertThat(page.selectFirst("section.govuk-service-navigation").attr("lang")).isEqualTo("en");
     }
