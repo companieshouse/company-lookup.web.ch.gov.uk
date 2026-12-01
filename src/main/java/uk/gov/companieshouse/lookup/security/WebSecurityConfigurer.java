@@ -47,6 +47,7 @@ public class WebSecurityConfigurer {
                 + "style-src 'self' " + cdnOrigin + " 'unsafe-inline'; "
                 + "img-src 'self' " + cdnOrigin + " " + piwikOrigin + " data:; "
                 + "font-src 'self' " + cdnOrigin + "; "
+                + "manifest-src 'self' " + cdnOrigin + "; "
                 + "connect-src 'self' " + piwikOrigin + "; "
                 + "object-src 'none'; "
                 + "base-uri 'self'; "
