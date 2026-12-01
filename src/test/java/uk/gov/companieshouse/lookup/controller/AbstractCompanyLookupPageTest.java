@@ -11,9 +11,14 @@ import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.web.FilterChainProxy;
+import org.springframework.security.web.header.HeaderWriterFilter;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -23,6 +28,7 @@ import org.springframework.web.context.WebApplicationContext;
 import uk.gov.companieshouse.lookup.config.MessageConfig;
 import uk.gov.companieshouse.lookup.helper.LinkUtils;
 import uk.gov.companieshouse.lookup.internationalisation.SessionProvider;
+import uk.gov.companieshouse.lookup.security.WebSecurityConfigurer;
 import uk.gov.companieshouse.lookup.service.CompanyLookupService;
 import uk.gov.companieshouse.lookup.validation.ValidationHandler;
 import uk.gov.companieshouse.session.Session;
@@ -34,7 +40,7 @@ import uk.gov.companieshouse.session.Session;
  * between the resolver, the language selector and the bundles; subclasses of this class can.
  */
 @WebMvcTest(CompanyLookupController.class)
-@Import({MessageConfig.class, ValidationHandler.class, LinkUtils.class})
+@Import({MessageConfig.class, ValidationHandler.class, LinkUtils.class, WebSecurityConfigurer.class})
 abstract class AbstractCompanyLookupPageTest {
 
     static final String SEARCH_URL = "/company-lookup/search?forward={forward}";
@@ -42,6 +48,9 @@ abstract class AbstractCompanyLookupPageTest {
 
     @Autowired
     private WebApplicationContext webApplicationContext;
+
+    @Autowired
+    private FilterChainProxy springSecurityFilterChain;
 
     @MockitoBean
     SessionProvider sessionProvider;
@@ -74,6 +83,23 @@ abstract class AbstractCompanyLookupPageTest {
         MvcResult result = mockMvc.perform(request).andReturn();
         assertThat(result.getResponse().getStatus()).isEqualTo(200);
         return Jsoup.parse(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void securityFilterChainIncludesContentSecurityPolicy() throws Exception {
+        HeaderWriterFilter headerWriterFilter = springSecurityFilterChain.getFilterChains().getFirst().getFilters()
+                .stream()
+                .filter(HeaderWriterFilter.class::isInstance)
+                .map(HeaderWriterFilter.class::cast)
+                .findFirst()
+                .orElseThrow();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        headerWriterFilter.doFilter(new MockHttpServletRequest(), response, (request, res) -> {});
+
+        assertThat(response.getHeader("Content-Security-Policy"))
+                .contains("default-src 'self'", "object-src 'none'", "base-uri 'self'",
+                        "frame-ancestors 'none'", "https://cdn.chs.local",
+                        "https://enva-piwik.companieshouse.gov.uk");
     }
 
     static boolean hasLanguageSelector(Document page) {
