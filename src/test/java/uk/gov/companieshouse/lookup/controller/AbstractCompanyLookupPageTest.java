@@ -1,17 +1,22 @@
 package uk.gov.companieshouse.lookup.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -85,8 +90,9 @@ abstract class AbstractCompanyLookupPageTest {
         return Jsoup.parse(result.getResponse().getContentAsString(StandardCharsets.UTF_8));
     }
 
-    @Test
-    void securityFilterChainIncludesContentSecurityPolicy() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"http", "https"})
+    void securityFilterChainIncludesContentSecurityPolicy(String scheme) throws Exception {
         HeaderWriterFilter headerWriterFilter = springSecurityFilterChain.getFilterChains().getFirst().getFilters()
                 .stream()
                 .filter(HeaderWriterFilter.class::isInstance)
@@ -94,12 +100,31 @@ abstract class AbstractCompanyLookupPageTest {
                 .findFirst()
                 .orElseThrow();
         MockHttpServletResponse response = new MockHttpServletResponse();
-        headerWriterFilter.doFilter(new MockHttpServletRequest(), response, (request, res) -> {});
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/company-lookup/search");
+        request.setScheme(scheme);
+        request.setSecure("https".equals(scheme));
+        headerWriterFilter.doFilter(request, response, (req, res) -> {});
 
         assertThat(response.getHeader("Content-Security-Policy"))
-                .contains("default-src 'self'", "object-src 'none'", "base-uri 'self'",
-                        "frame-ancestors 'none'", "https://cdn.chs.local",
-                        "https://enva-piwik.companieshouse.gov.uk");
+                .contains("default-src 'self';", "object-src 'none';", "base-uri 'self';",
+                        "frame-ancestors 'none';", "script-src 'self' cdn.chs.local 'unsafe-inline';",
+                        "style-src 'self' cdn.chs.local 'unsafe-inline';",
+                        "img-src 'self' cdn.chs.local https://enva-piwik.companieshouse.gov.uk data:;",
+                        "font-src 'self' cdn.chs.local;",
+                        "connect-src 'self' https://enva-piwik.companieshouse.gov.uk;");
+
+        Document page = render(get(SEARCH_URL, FORWARD).secure("https".equals(scheme))
+                .flashAttr("cdnUrl", "//cdn.chs.local"));
+        Element script = page.selectFirst("script[src]");
+        Element stylesheet = page.selectFirst("link[rel=stylesheet]");
+        assertNotNull(script, "Expected a script with a src attribute");
+        assertNotNull(stylesheet, "Expected a stylesheet link");
+        String scriptSrc = script.attr("src");
+        String stylesheetHref = stylesheet.attr("href");
+        assertThat(scriptSrc).startsWith("//cdn.chs.local/");
+        assertThat(stylesheetHref).startsWith("//cdn.chs.local/");
+        assertThat(URI.create(scheme + "://service.example").resolve(scriptSrc).getScheme()).isEqualTo(scheme);
+        assertThat(URI.create(scheme + "://service.example").resolve(stylesheetHref).getScheme()).isEqualTo(scheme);
     }
 
     static boolean hasLanguageSelector(Document page) {

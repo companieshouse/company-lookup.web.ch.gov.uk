@@ -70,6 +70,9 @@ public class WebSecurityConfigurer {
             throw new IllegalArgumentException("Invalid CSP origin: " + configuredUrl);
         }
 
-        return uri.getScheme() + "://" + uri.getRawAuthority();
+        // A scheme-less CSP host source follows the page scheme, like a scheme-relative URL.
+        return configuredUrl.startsWith("//")
+                ? uri.getRawAuthority()
+                : uri.getScheme() + "://" + uri.getRawAuthority();
     }
 }
