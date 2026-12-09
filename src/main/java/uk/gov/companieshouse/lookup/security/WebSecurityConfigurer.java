@@ -43,7 +43,7 @@ public class WebSecurityConfigurer {
 
         // common-web-java 6.0.1 emits inline scripts and styles without nonce support.
         return "default-src 'self'; "
-                + "script-src 'self' " + cdnOrigin + " 'unsafe-inline'; "
+                + "script-src 'self' " + cdnOrigin + " " + piwikOrigin + " 'unsafe-inline'; "
                 + "style-src 'self' " + cdnOrigin + " 'unsafe-inline'; "
                 + "img-src 'self' " + cdnOrigin + " " + piwikOrigin + " data:; "
                 + "font-src 'self' " + cdnOrigin + "; "

@@ -107,7 +107,8 @@ abstract class AbstractCompanyLookupPageTest {
 
         assertThat(response.getHeader("Content-Security-Policy"))
                 .contains("default-src 'self';", "object-src 'none';", "base-uri 'self';",
-                        "frame-ancestors 'none';", "script-src 'self' cdn.chs.local 'unsafe-inline';",
+                        "frame-ancestors 'none';",
+                        "script-src 'self' cdn.chs.local https://enva-piwik.companieshouse.gov.uk 'unsafe-inline';",
                         "style-src 'self' cdn.chs.local 'unsafe-inline';",
                         "img-src 'self' cdn.chs.local https://enva-piwik.companieshouse.gov.uk data:;",
                         "font-src 'self' cdn.chs.local;",
